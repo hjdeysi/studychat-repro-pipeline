@@ -5,3 +5,4 @@ scikit-learn==1.6.1
 mlflow==2.22.0
 sqlalchemy==2.0.40
 huggingface_hub==0.30.2
+matplotlib==3.10.1

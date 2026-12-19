@@ -47,8 +47,9 @@ def main() -> pd.DataFrame:
     config.REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     by_seed.to_csv(config.REPORTS_DIR / "results_by_seed.csv", index=False)
 
-    summary = by_seed.groupby("model", sort=False)[METRICS].agg(["mean", "std"]).round(4)
+    summary = by_seed.groupby("model", sort=False)[METRICS].agg(["mean", "std", "min", "max"]).round(4)
     summary.columns = [f"{m}_{s}" for m, s in summary.columns]  # std = sample SD (ddof=1)
+    summary.insert(0, "n_seeds", by_seed.groupby("model", sort=False).size().values)
     summary = summary.reset_index()
     summary.to_csv(config.REPORTS_DIR / "results_summary.csv", index=False)
 

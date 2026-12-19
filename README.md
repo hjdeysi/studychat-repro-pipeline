@@ -1,4 +1,4 @@
-# Reproducible Data + ML Pipeline on StudyChat · Deliverable 05 (v2)
+# Deliverable 05 - Reproducible Data + ML Pipeline (v2, StudyChat)
 
 Research Methods and Scientific Integrity in AI and Advanced Technologies · UNMSM · 2026-II
 Student: Deisy Lizbeth Acosta Ticse · Instructor: Dr. Loveleen Gaur
@@ -12,8 +12,8 @@ Student: Deisy Lizbeth Acosta Ticse · Instructor: Dr. Loveleen Gaur
 
 | | |
 |---|---|
-| Source | [`wmcnicho/StudyChat`](https://huggingface.co/datasets/wmcnicho/StudyChat), revision `24d7987d9fbb30d9da12acc53455a10f1cdd2d7f` |
-| Paper | McNichols, Ikram & Lan (2026), LAK26, pp. 53–63 · [arXiv:2503.07928](https://arxiv.org/abs/2503.07928) |
+| Source | Hugging Face dataset `wmcnicho/StudyChat`, revision `24d7987d9fbb30d9da12acc53455a10f1cdd2d7f` |
+| Paper | McNichols, Ikram & Lan (2026), LAK26, pp. 53–63 · arXiv:2503.07928 |
 | License | CC BY 4.0 (attribution above) |
 | Content | 16,851 student turns, 2,214 chats, 203 consenting students, COMPSCI 383 (UMass Amherst), Fall 2024 and Spring 2025 |
 | Raw file | `data.jsonl`, 626,248,888 bytes, SHA-256 `67927f73…c6601e130` |
@@ -30,7 +30,7 @@ data/raw/        immutable source file              not in Git (626 MB)
 data/interim/    validated, flattened turns         not in Git (regenerable)
         │  src/transform.py  target variable + leakage flag
         ▼
-data/processed/  model-ready table (3.5 MB)         committed
+data/processed/  model-ready table (3.5 MB)         not in Git (regenerable)
         │
 data/DATA_MANIFEST.json  checksum, row count and lineage of every zone
 ```
@@ -44,24 +44,25 @@ Each zone is regenerated from the previous one and fingerprinted in `DATA_MANIFE
 Tested with **Python 3.13** on Linux (pins also have wheels for Python 3.11–3.12).
 
 ```bash
-git clone https://github.com/hjdeysi/studychat-repro-pipeline.git && cd studychat-repro-pipeline
+# from the root of this repository
+cd 05_Reproducible_Pipeline
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 
 # A) full pipeline from the source (downloads 626 MB from Hugging Face)
 PYTHONHASHSEED=0 python -m src.pipeline
-# B) quick path from the committed processed table
+# B) quick path, once the processed table exists locally (after running A once)
 PYTHONHASHSEED=0 python -m src.pipeline --from-processed
 ```
 
 `PYTHONHASHSEED=0` must precede `python`: it only takes effect when the interpreter starts. Single seed: `PYTHONHASHSEED=0 python -m src.train --seed 42`. Browse runs: `mlflow ui --backend-store-uri sqlite:///mlflow.db`.
-Colab: open `notebooks/D05_StudyChat_Reproducible_Pipeline.ipynb`.
+Colab: open `notebooks/D05_StudyChat_Reproducible_Pipeline.ipynb` (committed already executed, with all outputs visible).
 
 ## Protocol · Protocolo
 
 - **Split by cohort:** train = Fall 2024 (6,863 turns, 84 students), test = Spring 2025 (9,987 turns, 119 students). No student appears in both (checked by `src/checks.py`).
 - **Model selection on training data only:** 5-fold `StratifiedGroupKFold` grouped by student, scored by macro-F1. The test cohort is used once.
-- **No leakage:** prompt truncation (stateless), TF-IDF vocabulary/IDF and the classifier live inside one scikit-learn `Pipeline`, so in every fold they are fit on the training folds only ([scikit-learn: Common pitfalls](https://scikit-learn.org/stable/common_pitfalls.html)).
+- **No leakage:** prompt truncation (stateless), TF-IDF vocabulary/IDF and the classifier live inside one scikit-learn `Pipeline`, so in every fold they are fit on the training folds only (scikit-learn documentation, *Common pitfalls and recommended practices*).
 - **Copied-text check:** 311 test prompts are verbatim copies of training prompts (mostly pasted assignment instructions). Test macro-F1 is also reported without them (`test_unseen_f1_macro`).
 - **Candidates:** majority-class baseline, TF-IDF + Complement Naive Bayes (α ∈ {0.1, 0.5, 1}), TF-IDF + logistic regression (C ∈ {0.1, 1, 10, 100}, balanced class weights).
 
@@ -75,6 +76,10 @@ Colab: open `notebooks/D05_StudyChat_Reproducible_Pipeline.ipynb`.
 
 **Reported result: test macro-F1 0.7607 ± 0.0022** for the model selected by cross-validation in every seed (logistic regression; C = 10 in seeds 0, 3, 42 and C = 100 in seeds 1, 2). Files: `reports/results_summary.csv`, `reports/results_by_seed.csv`, `reports/selected_model.json`.
 
+Per seed, the selected model scored 0.7623 (seeds 0, 3, 42) and 0.7583 (seeds 1, 2): **minimum 0.7583, maximum 0.7623**. `python -m src.report` recomputes mean, SD, minimum and maximum from `results_by_seed.csv` and confirms they match the summary; it also draws the chart below.
+
+![Test macro-F1 per seed](reports/seed_distribution.png)
+
 Seeds change the cross-validation folds and therefore the selected hyper-parameter. Naive Bayes always selects the same α, so its test score has SD 0: the SD measures selection instability, not uncertainty about new students.
 
 ## What makes it reproducible · Qué lo hace reproducible
@@ -82,7 +87,7 @@ Seeds change the cross-validation folds and therefore the selected hyper-paramet
 | Requirement | How it is met |
 |---|---|
 | ≥ 4 commits | History in small, labelled steps (`git log`) |
-| Same data for everyone | Source pinned to a Hugging Face commit; raw file accepted only if size and SHA-256 match; processed table committed with its checksum in `DATA_MANIFEST.json` |
+| Same data for everyone | Source pinned to a Hugging Face commit; raw file accepted only if size and SHA-256 match; processed table regenerated locally and verified against its checksum in `DATA_MANIFEST.json` |
 | Data pipeline, not only a model | Separate ingest → validate → transform stages with a data-quality report (`reports/data_quality.json`) |
 | No data leakage | Cohort split with disjoint students, grouped CV, all learned steps inside `Pipeline` |
 | Fixed randomness | Python/NumPy seeds; seeds passed to the CV splitter and the solver; `n_jobs=1`; `PYTHONHASHSEED=0`; gzip written with a fixed timestamp |
@@ -92,7 +97,9 @@ Seeds change the cross-validation folds and therefore the selected hyper-paramet
 
 ## Stranger test · Prueba del extraño
 
-Before submission the repository was cloned into an empty folder and a new virtual environment was created from `requirements.txt` only. Both paths were run: (A) rebuilding every zone from the raw file and (B) starting from the committed processed table. In both, `DATA_MANIFEST.json`, `results_summary.csv` and `results_by_seed.csv` were byte-identical to the committed versions; the only change was the `git_commit` field in `selected_model.json`, which records the commit that produced the run.
+Before submission the pipeline was cloned into an empty folder and a new virtual environment was created from `requirements.txt` only. Both paths were run: (A) rebuilding every zone from the raw file and (B) starting from the committed processed table. In both, `DATA_MANIFEST.json`, `results_summary.csv` and `results_by_seed.csv` were byte-identical to the committed versions; the only change was the `git_commit` field in `selected_model.json`, which records the commit that produced the run.
+
+**Note · Nota (December 2026).** The processed table was removed from the repository and from its Git history because it reproduced StudyChat prompts and pseudonymous student identifiers outside the dataset's gated access on Hugging Face. Path B now requires running path A once; the checksums in `DATA_MANIFEST.json` still verify the regenerated table. · La tabla procesada se retiró del repositorio y de su historial de Git porque reproducía preguntas de StudyChat e identificadores seudonimizados de estudiantes fuera del acceso condicionado del dataset en Hugging Face. La ruta B ahora requiere ejecutar una vez la ruta A; las sumas de verificación de `DATA_MANIFEST.json` siguen verificando la tabla regenerada.
 
 ## Limitations · Limitaciones
 

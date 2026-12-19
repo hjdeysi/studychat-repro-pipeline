@@ -3,6 +3,9 @@ data/raw/*
 !data/raw/README.md
 data/interim/*
 !data/interim/README.md
+# processed zone: regenerable; not published because it reproduces StudyChat content outside its gated access
+data/processed/*
+!data/processed/README.md
 # experiment tracking (local)
 mlflow.db
 mlruns/
